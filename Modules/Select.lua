@@ -132,6 +132,8 @@ function Postal_Select:OnEnable()
 
 if type(InboxFrame_Update) == "function" then
     self:RawHook("InboxFrame_Update", true)
+elseif InboxFrame and type(InboxFrame.Update) == "function" then
+    self:RawHook(InboxFrame, "Update", "InboxFrame_Update", true)
 end
 	if Postal.WOWBCClassic then
 		self:RegisterEvent("MAIL_SHOW")
@@ -154,9 +156,11 @@ end
 
 function Postal_Select:OnDisable()
 	self:Reset()
-	if self:IsHooked("InboxFrame_Update") then
-		self:Unhook("InboxFrame_Update")
-	end
+if self:IsHooked("InboxFrame_Update") then
+    self:Unhook("InboxFrame_Update")
+elseif self:IsHooked(InboxFrame, "Update") then
+    self:Unhook(InboxFrame, "Update")
+end
 	openButton:Hide()
 	returnButton:Hide()
 	MailItem1:SetPoint("TOPLEFT", "InboxFrame", "TOPLEFT", 28, -80)
@@ -263,9 +267,11 @@ function Postal_Select:HandleSelect(mode)
 
 	--protect the user from changing anything while were in process
 	Postal:DisableInbox(1)
-	if self:IsHooked("InboxFrame_Update") then
-		self:Unhook("InboxFrame_Update")
-	end
+if self:IsHooked("InboxFrame_Update") then
+    self:Unhook("InboxFrame_Update")
+elseif self:IsHooked(InboxFrame, "Update") then
+    self:Unhook(InboxFrame, "Update")
+end
 
 	for i = 1, 7 do
 		local index = i + (InboxFrame.pageNum-1) * 7
@@ -458,15 +464,17 @@ function Postal_Select:ProcessNext()
 	end
 end
 
-function Postal_Select:InboxFrame_Update()
-    -- Call Blizzard's original function only if it was hooked.
+function Postal_Select:InboxFrame_Update(...)
+    -- Preserve Blizzard's inbox refresh.
     if self.hooks["InboxFrame_Update"] then
-        self.hooks["InboxFrame_Update"]()
+        self.hooks["InboxFrame_Update"](...)
+    elseif self.hooks[InboxFrame] and self.hooks[InboxFrame]["Update"] then
+        self.hooks[InboxFrame]["Update"](InboxFrame)
     end
 
-    -- Update Postal's inbox checkboxes.
+    -- Display absolute mail numbers across inbox pages.
     for i = 1, 7 do
-        local index = i + (InboxFrame.pageNum - 1) * 7
+        local index = i + ((InboxFrame.pageNum or 1) - 1) * 7
         local CB = _G["PostalInboxCB"..i]
 
         if index > GetInboxNumItems() then
@@ -533,8 +541,14 @@ function Postal_Select:MAIL_INBOX_UPDATE()
 end
 
 function Postal_Select:Reset(event, ...)
-if type(InboxFrame_Update) == "function" then
-    self:RawHook("InboxFrame_Update", true)
+if not self:IsHooked("InboxFrame_Update")
+    and not self:IsHooked(InboxFrame, "Update") then
+
+    if type(InboxFrame_Update) == "function" then
+        self:RawHook("InboxFrame_Update", true)
+    elseif InboxFrame and type(InboxFrame.Update) == "function" then
+        self:RawHook(InboxFrame, "Update", "InboxFrame_Update", true)
+    end
 end
 	updateFrame:Hide()
 	self:UnregisterEvent("UI_ERROR_MESSAGE")
